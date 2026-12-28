@@ -101,3 +101,72 @@ setInterval(function () {
     updateUI();
   }
 }, 1000);
+
+const SOUND_STORAGE_KEY = "clicker_sound_enabled";
+const soundToggleBtn = document.getElementById("soundToggle");
+
+let soundEnabled = localStorage.getItem(SOUND_STORAGE_KEY) !== "false";
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!soundEnabled) return null;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone({ freq = 520, endFreq = 680, duration = 0.08, type = "triangle", gainPeak = 0.08 }) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+function playClickSound() {
+  playTone({ freq: 440, endFreq: 580, duration: 0.06, type: "triangle", gainPeak: 0.07 });
+}
+
+function playUpgradeSound() {
+  playTone({ freq: 523.25, endFreq: 783.99, duration: 0.14, type: "sine", gainPeak: 0.09 });
+}
+
+function syncSoundButton() {
+  if (!soundToggleBtn) return;
+  soundToggleBtn.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+  soundToggleBtn.setAttribute("aria-pressed", String(!soundEnabled));
+  soundToggleBtn.classList.toggle("is-muted", !soundEnabled);
+}
+
+soundToggleBtn?.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem(SOUND_STORAGE_KEY, String(soundEnabled));
+  syncSoundButton();
+  if (soundEnabled) {
+    playClickSound();
+  }
+});
+
+syncSoundButton();
