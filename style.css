@@ -73,3 +73,6 @@ button:active {
       color: #4ade80;
       min-height: 24px;
     }
+    #soundToggle.is-muted {
+  opacity: 0.65;
+}
